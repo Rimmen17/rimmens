@@ -7,6 +7,7 @@ import { el } from './dom.js';
 import { EVERYONE } from './people.js';
 import { WALLS, applyWall, savedWall } from './walls.js';
 import { mountFeed } from './feed.js';
+import { watchForUpdates } from './update.js';
 
 const demo = !config.supabaseUrl;
 const backend = await import(demo ? './backend-demo.js' : './backend-supabase.js');
@@ -582,3 +583,5 @@ await run(async () => {
   if (state.user) await showMain();
   else showLogin();
 });
+
+watchForUpdates();
