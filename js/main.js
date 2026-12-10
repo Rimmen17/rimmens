@@ -6,6 +6,7 @@ import { renderFilms, renderListDetail, renderListsGrid, renderShopping, renderT
 import { el } from './dom.js';
 import { EVERYONE } from './people.js';
 import { WALLS, applyWall, savedWall } from './walls.js';
+import { mountFeed } from './feed.js';
 
 const demo = !config.supabaseUrl;
 const backend = await import(demo ? './backend-demo.js' : './backend-supabase.js');
@@ -326,6 +327,7 @@ function openSettings() {
   f.responses.checked = prefs.responses;
   $('pref-events-label').textContent = 'Nye aftaler fra de andre';
   $('prefs-error').hidden = true;
+  mountFeed($('feed-box'), { supabaseUrl: config.supabaseUrl, getToken: backend.calendarFeedToken, demo });
   $('settings-dialog').showModal();
   run(renderPush);
 }
