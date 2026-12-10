@@ -226,3 +226,20 @@ export function subscribe(onChange) {
     if (e.key === KEY) onChange();
   });
 }
+
+// Sharing with Rimbak needs the real database.
+export async function canShareToRimbak() {
+  return false;
+}
+export async function listSharedAnswers() {
+  return [];
+}
+export async function createSharedEvent() {
+  throw new Error('Virker kun på den rigtige side');
+}
+export async function shareToRimbak() {
+  throw new Error('Virker kun på den rigtige side');
+}
+export async function answerShared() {
+  throw new Error('Virker kun på den rigtige side');
+}

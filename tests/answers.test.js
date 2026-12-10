@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupAnswers, STATUSES } from '../js/answers.js';
+import { groupAnswers, groupShared, STATUSES } from '../js/answers.js';
 
 const PEOPLE = [{ id: 'a', name: 'Anders' }, { id: 'j', name: 'Joan' }, { id: 'n', name: 'Nicolai' }];
 
@@ -27,4 +27,17 @@ test('groupAnswers lists everyone as missing before anyone answers', () => {
 test('groupAnswers names an unknown account instead of failing', () => {
   const { groups } = groupAnswers([{ userId: 'x', status: 'not_joining', note: '' }], PEOPLE);
   assert.equal(groups[2].people[0].name, 'Ukendt');
+});
+
+test('groupShared shows everyone on Rimbak, unanswered ones as missing', () => {
+  const rows = [
+    { name: 'Alberte', status: 'joining', note: '', mine: false },
+    { name: 'Joan', status: 'late', note: '10 min', mine: true },
+    { name: 'Louise', status: null, note: '', mine: false },
+    { name: 'Tom', status: 'not_joining', note: '', mine: false },
+  ];
+  const { groups, missing } = groupShared(rows);
+  assert.deepEqual(groups.map((g) => g.people.map((p) => p.name)), [['Alberte'], ['Joan'], ['Tom']]);
+  assert.equal(groups[1].people[0].note, '10 min');
+  assert.deepEqual(missing.map((p) => p.name), ['Louise']);
 });

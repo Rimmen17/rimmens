@@ -215,3 +215,35 @@ export function subscribe(onChange) {
 export async function calendarFeedToken(renew = false) {
   return check(await sb.rpc('calendar_feed_link', { renew }));
 }
+
+// Events shared with Rimbak (supabase/shared-events.sql in the Krarim repository). Their answers
+// live with Rimbak's, so everyone on Rimbak shows here and an answer here shows there.
+export async function canShareToRimbak() {
+  return Boolean(check(await sb.rpc('can_share_to_rimbak')));
+}
+
+export async function createSharedEvent(ev) {
+  return check(await sb.rpc('create_shared_event', {
+    p_title: ev.title,
+    p_description: ev.description,
+    p_location: ev.location,
+    p_starts_at: ev.startsAt,
+    p_ends_at: ev.endsAt,
+    p_who: ev.who,
+  }));
+}
+
+export async function shareToRimbak(eventId) {
+  check(await sb.rpc('share_to_rimbak', { p_event: eventId }));
+}
+
+// Everyone on Rimbak per shared event; status is null for someone who has not answered.
+export async function listSharedAnswers(eventIds) {
+  if (!eventIds.length) return [];
+  const rows = check(await sb.rpc('shared_answers', { p_events: eventIds }));
+  return rows.map((r) => ({ eventId: r.event_id, name: r.user_name, status: r.status, note: r.note, mine: r.mine }));
+}
+
+export async function answerShared(eventId, status, note) {
+  check(await sb.rpc('answer_shared', { p_event: eventId, p_status: status, p_note: note }));
+}

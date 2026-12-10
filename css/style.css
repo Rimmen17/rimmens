@@ -364,3 +364,4 @@ body[data-wall="leaves"], .swatch[data-wall="leaves"] { background-color: var(--
 .feed input { margin: 0 0 8px; font-size: 0.85rem; }
 .feed .feed-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; color: var(--muted); font-size: 0.9rem; }
 .feed .feed-error { color: var(--no, var(--danger)); }
+.shared-tag { color: var(--muted); font-size: 0.85rem; }

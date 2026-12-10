@@ -18,9 +18,20 @@ export function groupAnswers(answers, profiles) {
   return { groups, missing };
 }
 
+// The same for an event shared with Rimbak: one row per person on Rimbak, status null if not answered.
+export function groupShared(rows) {
+  const groups = STATUSES.map((s) => ({
+    ...s,
+    people: rows.filter((r) => r.status === s.id).map((r) => ({ name: r.name, note: r.note })),
+  }));
+  const missing = rows.filter((r) => !r.status).map((r) => ({ name: r.name, note: '' }));
+  return { groups, missing };
+}
+
 export function answerBlock(ev, state, h) {
-  const answers = state.responses.get(ev.id) ?? [];
-  const mine = answers.find((a) => a.userId === state.user.id);
+  const shared = state.shared?.get(ev.id);
+  const answers = shared ? [] : state.responses.get(ev.id) ?? [];
+  const mine = shared ? shared.find((r) => r.mine && r.status) : answers.find((a) => a.userId === state.user.id);
   const note = el('input', {
     class: 'note',
     type: 'text',
@@ -32,7 +43,7 @@ export function answerBlock(ev, state, h) {
   note.value = mine?.note ?? '';
   note.addEventListener('change', () => h.onAnswer(ev.id, mine.status, note.value.trim()));
 
-  const { groups, missing } = groupAnswers(answers, state.profiles);
+  const { groups, missing } = shared ? groupShared(shared) : groupAnswers(answers, state.profiles);
   const row = (cls, label, people) => el('li', { class: `group ${cls}` },
     el('span', { class: 'group-label', text: `${label} (${people.length})` }),
     people.map((p) => el('span', { class: 'person' }, p.name, p.note && el('em', { text: ` "${p.note}"` }))));

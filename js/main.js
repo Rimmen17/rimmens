@@ -22,6 +22,9 @@ const state = {
   profiles: [],
   events: [],
   responses: new Map(),
+  // Events shared with Rimbak: event id -> everyone on Rimbak and their answer.
+  shared: new Map(),
+  canShare: false,
   lists: [],
   items: [],
   page: 'calendar',
@@ -108,11 +111,22 @@ async function refresh() {
     backend.listLists(),
     backend.listItems(),
   ]);
+  const ids = events.map((e) => e.id);
+  const [answerRows, sharedRows, canShare] = await Promise.all([
+    backend.listResponses(ids),
+    backend.listSharedAnswers(ids),
+    backend.canShareToRimbak(),
+  ]);
   const responses = new Map();
-  for (const r of await backend.listResponses(events.map((e) => e.id))) {
+  for (const r of answerRows) {
     responses.set(r.eventId, [...(responses.get(r.eventId) ?? []), r]);
   }
-  Object.assign(state, { profiles, events, responses, lists, items });
+  const shared = new Map();
+  for (const r of sharedRows) {
+    shared.set(r.eventId, [...(shared.get(r.eventId) ?? []), r]);
+  }
+  for (const e of events) e.shared = shared.has(e.id);
+  Object.assign(state, { profiles, events, responses, shared, canShare, lists, items });
   if (state.filmFilter !== 'all' && !profiles.some((p) => p.id === state.filmFilter)) state.filmFilter = 'all';
   render();
 }
@@ -129,7 +143,9 @@ function refreshSoon() {
 const handlers = {
   onEditEvent: (ev) => openEventDialog(ev),
   onAnswer: (eventId, status, note) => run(async () => {
-    await backend.setResponse(eventId, status, note.slice(0, 120));
+    // A shared event's answers live with Rimbak's.
+    if (state.shared.has(eventId)) await backend.answerShared(eventId, status, note.slice(0, 120));
+    else await backend.setResponse(eventId, status, note.slice(0, 120));
     await refresh();
   }),
   onDeleteEvent: (id) => run(async () => {
@@ -209,9 +225,15 @@ function personOptions(select, value, noneLabel = EVERYONE) {
 }
 
 function syncAllDay() {
-  const allDay = $('event-form').elements.allDay.checked;
+  const f = $('event-form').elements;
+  const allDay = f.allDay.checked;
   $('event-times').hidden = allDay;
-  $('event-form').elements.start.required = !allDay;
+  f.start.required = !allDay;
+  // Rimbak has no all-day events, so those cannot be shared.
+  if (!$('event-form').dataset.shared) {
+    f.share.disabled = allDay;
+    if (allDay) f.share.checked = false;
+  }
 }
 
 function openEventDialog(ev) {
@@ -221,6 +243,15 @@ function openEventDialog(ev) {
   $('event-error').hidden = true;
   $('event-dialog-title').textContent = ev ? 'Rediger aftale' : 'Ny aftale';
   personOptions(form.elements.who, ev?.who);
+  // Sharing with Rimbak: offered to people who are on Rimbak too; a shared event stays shared.
+  form.dataset.shared = ev?.shared ? '1' : '';
+  $('share-row').hidden = !state.canShare && !ev?.shared;
+  form.elements.share.checked = Boolean(ev?.shared);
+  form.elements.share.disabled = Boolean(ev?.shared);
+  form.elements.allDay.disabled = Boolean(ev?.shared);
+  $('share-label').textContent = ev?.shared
+    ? 'Ligger også på Rimbak (svarene er fælles)'
+    : 'Læg også på Rimbak (hele familien kan se og svare)';
   if (ev) {
     const start = dates.splitIso(ev.startsAt);
     form.elements.title.value = ev.title;
@@ -450,7 +481,8 @@ $('event-form').addEventListener('submit', (e) => submitDialog(e, 'event-error',
   const title = f.title.value.trim();
   if (!title) throw new Error('Skriv en titel');
   const allDay = f.allDay.checked;
-  await backend.saveEvent({
+  const share = f.share.checked && !f.share.disabled && state.canShare;
+  const ev = {
     id: e.target.dataset.id || null,
     title,
     description: f.description.value.trim(),
@@ -459,7 +491,13 @@ $('event-form').addEventListener('submit', (e) => submitDialog(e, 'event-error',
     who: f.who.value || null,
     startsAt: dates.toIso(f.date.value, allDay ? '00:00' : f.start.value),
     endsAt: allDay ? null : dates.endIso(f.date.value, f.start.value, f.end.value),
-  });
+  };
+  if (share && !ev.id) {
+    await backend.createSharedEvent(ev);
+  } else {
+    await backend.saveEvent(ev);
+    if (share) await backend.shareToRimbak(ev.id);
+  }
   // Drop any day filter so the saved event is in view.
   state.day = null;
 }));

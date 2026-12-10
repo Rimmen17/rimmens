@@ -39,6 +39,7 @@ function eventCard(ev, state, h) {
       answerBlock(ev, state, h),
       el('div', { class: 'foot' },
         creator && el('span', { class: 'creator', text: `Oprettet af ${creator}` }),
+        ev.shared && el('span', { class: 'shared-tag', text: 'Også på Rimbak' }),
         el('span', { class: 'edit-row' },
           el('button', { type: 'button', class: 'link', text: 'Rediger', onclick: () => h.onEditEvent(ev) }),
           deleteButton('Slet', () => h.onDeleteEvent(ev.id))))));
