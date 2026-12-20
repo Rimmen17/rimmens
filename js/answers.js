@@ -1,5 +1,6 @@
 // Answers on an event (Kommer, Bliver forsinket, Kommer ikke, with a short note), as in Rimbak.
 import { el } from './dom.js';
+import { pokeControl } from './poke.js';
 
 export const STATUSES = [
   { id: 'joining', label: 'Kommer' },
@@ -44,9 +45,11 @@ export function answerBlock(ev, state, h) {
   note.addEventListener('change', () => h.onAnswer(ev.id, mine.status, note.value.trim()));
 
   const { groups, missing } = shared ? groupShared(shared) : groupAnswers(answers, state.profiles);
-  const row = (cls, label, people) => el('li', { class: `group ${cls}` },
+  // On a shared event the people are Rimbak's, so they are matched by name.
+  const poke = (p) => pokeControl(state.pokes.find((k) => k.eventId === ev.id && k.name === p.name), h.onPoke);
+  const row = (cls, label, people, extra = () => null) => el('li', { class: `group ${cls}` },
     el('span', { class: 'group-label', text: `${label} (${people.length})` }),
-    people.map((p) => el('span', { class: 'person' }, p.name, p.note && el('em', { text: ` "${p.note}"` }))));
+    people.map((p) => el('span', { class: 'person' }, p.name, p.note && el('em', { text: ` "${p.note}"` }), extra(p))));
 
   return el('div', { class: 'rsvp' },
     el('div', { class: 'answers', role: 'group', 'aria-label': 'Dit svar' },
@@ -60,5 +63,5 @@ export function answerBlock(ev, state, h) {
     note,
     el('ul', { class: 'summary' },
       groups.map((g) => row(g.id, g.label, g.people)),
-      missing.length > 0 && row('missing', 'Mangler svar', missing)));
+      missing.length > 0 && row('missing', 'Mangler svar', missing, poke)));
 }

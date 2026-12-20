@@ -365,3 +365,7 @@ body[data-wall="leaves"], .swatch[data-wall="leaves"] { background-color: var(--
 .feed .feed-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; color: var(--muted); font-size: 0.9rem; }
 .feed .feed-error { color: var(--no, var(--danger)); }
 .shared-tag { color: var(--muted); font-size: 0.85rem; }
+
+/* "Prik" next to someone who has not answered (js/poke.js) */
+.poke { min-height: 36px; margin-left: 6px; padding: 0 14px; border-color: var(--link); color: var(--link); font-size: 0.85rem; font-weight: 600; }
+.poke-state { margin-left: 5px; color: var(--muted); font-size: 0.82rem; }

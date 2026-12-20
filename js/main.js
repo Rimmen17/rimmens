@@ -7,6 +7,7 @@ import { el } from './dom.js';
 import { EVERYONE } from './people.js';
 import { WALLS, applyWall, savedWall } from './walls.js';
 import { mountFeed } from './feed.js';
+import { onLinkedEvent } from './poke.js';
 import { watchForUpdates } from './update.js';
 
 const demo = !config.supabaseUrl;
@@ -25,6 +26,8 @@ const state = {
   responses: new Map(),
   // Events shared with Rimbak: event id -> everyone on Rimbak and their answer.
   shared: new Map(),
+  // Who has not answered the events this person made (js/poke.js).
+  pokes: [],
   canShare: false,
   lists: [],
   items: [],
@@ -113,10 +116,11 @@ async function refresh() {
     backend.listItems(),
   ]);
   const ids = events.map((e) => e.id);
-  const [answerRows, sharedRows, canShare] = await Promise.all([
+  const [answerRows, sharedRows, canShare, pokes] = await Promise.all([
     backend.listResponses(ids),
     backend.listSharedAnswers(ids),
     backend.canShareToRimbak(),
+    backend.listPokes(ids),
   ]);
   const responses = new Map();
   for (const r of answerRows) {
@@ -127,7 +131,7 @@ async function refresh() {
     shared.set(r.eventId, [...(shared.get(r.eventId) ?? []), r]);
   }
   for (const e of events) e.shared = shared.has(e.id);
-  Object.assign(state, { profiles, events, responses, shared, canShare, lists, items });
+  Object.assign(state, { profiles, events, responses, shared, canShare, pokes, lists, items });
   if (state.filmFilter !== 'all' && !profiles.some((p) => p.id === state.filmFilter)) state.filmFilter = 'all';
   render();
 }
@@ -148,6 +152,13 @@ const handlers = {
     if (state.shared.has(eventId)) await backend.answerShared(eventId, status, note.slice(0, 120));
     else await backend.setResponse(eventId, status, note.slice(0, 120));
     await refresh();
+  }),
+  onPoke: (row) => run(async () => {
+    try {
+      await backend.poke(row.eventId, row.userId);
+    } finally {
+      await refresh();
+    }
   }),
   onDeleteEvent: (id) => run(async () => {
     await backend.deleteEvent(id);
@@ -216,7 +227,18 @@ async function showMain() {
     backend.subscribe(refreshSoon);
     subscribed = true;
   }
+  openLinked();
 }
+
+// A tapped notification opens its event.
+const openLinked = onLinkedEvent((id) => {
+  if (!state.user) return;
+  run(async () => {
+    Object.assign(state, { page: 'calendar', calView: 'list', day: null });
+    await refresh();
+    document.getElementById(`event-${id}`)?.scrollIntoView({ block: 'center' });
+  });
+});
 
 function personOptions(select, value, noneLabel = EVERYONE) {
   select.replaceChildren(

@@ -243,3 +243,29 @@ export async function shareToRimbak() {
 export async function answerShared() {
   throw new Error('Virker kun på den rigtige side');
 }
+
+// Same rule as the database: only the event's creator, only people who have not answered.
+// One person stands in for someone without notifications. Nothing is sent in the demo.
+export async function listPokes(eventIds) {
+  const db = load();
+  const me = current(db).id;
+  const now = new Date().toISOString();
+  return db.events
+    .filter((e) => eventIds.includes(e.id) && e.createdBy === me && e.startsAt > now)
+    .flatMap((e) => USERS
+      .filter((u) => u.id !== me && !(db.responses ?? []).some((r) => r.eventId === e.id && r.userId === u.id))
+      .map((u) => ({
+        eventId: e.id,
+        userId: u.id,
+        name: u.name,
+        state: db.pokes?.includes(`${e.id}:${u.id}`) ? 'poked' : u.id === 'u-anders' ? 'no_device' : 'ready',
+      })));
+}
+
+export async function poke(eventId, userId) {
+  const row = (await listPokes([eventId])).find((r) => r.userId === userId);
+  if (row?.state !== 'ready') throw new Error('Du kan ikke prikke til denne person');
+  const db = load();
+  db.pokes = [...(db.pokes ?? []), `${eventId}:${userId}`];
+  save(db);
+}

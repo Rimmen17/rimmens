@@ -247,3 +247,15 @@ export async function listSharedAnswers(eventIds) {
 export async function answerShared(eventId, status, note) {
   check(await sb.rpc('answer_shared', { p_event: eventId, p_status: status, p_note: note }));
 }
+
+// Who has not answered the coming events this person made, and whether they can be poked
+// (supabase/pokes.sql in the Krarim repository). Empty for everyone else's events.
+export async function listPokes(eventIds) {
+  if (!eventIds.length) return [];
+  const rows = check(await sb.rpc('poke_status', { p_events: eventIds }));
+  return rows.map((r) => ({ eventId: r.event_id, userId: r.user_id, name: r.user_name, state: r.state }));
+}
+
+export async function poke(eventId, userId) {
+  check(await sb.rpc('poke', { p_event: eventId, p_user: userId }));
+}
