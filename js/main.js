@@ -222,6 +222,7 @@ async function showMain() {
   $('login-view').hidden = true;
   $('main-view').hidden = false;
   $('user-name').textContent = state.user.name;
+  backend.reportSeen?.();
   await refresh();
   if (!subscribed) {
     backend.subscribe(refreshSoon);
@@ -588,6 +589,7 @@ $('wall-close').addEventListener('click', () => $('wall-dialog').close());
 // A phone that slept may have missed live updates.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') refreshSoon();
+  if (state.user) backend.reportSeen?.();
 });
 
 applyWall(savedWall());

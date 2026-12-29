@@ -60,6 +60,13 @@ export async function signOut() {
   await sb.auth.signOut({ scope: 'local' }); // only this device, not every device on the account
 }
 
+// Tells the App Dashboard that this person opened this app (supabase/app-seen.sql in the dashboard
+// repository). Never shows an error: the site works the same without it.
+export async function reportSeen() {
+  if (document.visibilityState !== 'visible') return;
+  try { await sb.rpc('app_seen', { p_app: 'rimmens' }); } catch { /* no signal: not counted */ }
+}
+
 export async function listProfiles() {
   return check(await sb.from('profiles').select('id, name').order('name'));
 }
