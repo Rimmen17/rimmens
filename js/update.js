@@ -21,6 +21,15 @@ export function busy(doc) {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+// Downloads the site's own files again. The browser may reuse files up to 10 minutes old, so
+// without this a reload could show the new page with the old code, and then count as updated.
+async function refreshFiles(win, fetchFn) {
+  const own = (win.performance?.getEntriesByType('resource') ?? [])
+    .map((entry) => entry.name)
+    .filter((url) => url.startsWith(`${win.location.origin}/`));
+  await Promise.all([...new Set(own)].map((url) => fetchFn(url, { cache: 'reload' })));
+}
+
 export function watchForUpdates({ win = window, doc = document, fetchFn = fetch } = {}) {
   if (win.location.protocol !== 'https:') return; // only on the live site
   // Read once at load: document.lastModified is the Last-Modified of the page actually shown.
@@ -33,7 +42,8 @@ export function watchForUpdates({ win = window, doc = document, fetchFn = fetch 
     try {
       const res = await fetchFn(win.location.pathname, { method: 'HEAD', cache: 'no-store' });
       if (res.ok && isNewer(loaded, res.headers.get('last-modified')) && !busy(doc)) {
-        win.location.reload();
+        await refreshFiles(win, fetchFn);
+        if (!busy(doc)) win.location.reload();
       }
     } catch {
       // Offline or the server did not answer: keep the current version.

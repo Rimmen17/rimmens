@@ -74,6 +74,32 @@ test('does not reload for the same version, while busy, when hidden, offline, or
   assert.equal(watchForUpdates({ win, doc, fetchFn: answer(later(doc)) }), undefined, 'local copy');
 });
 
+test('downloads its own files again before reloading, and waits if that fails', async () => {
+  const names = ['https://x.test/kririm/js/main.js', 'https://x.test/kririm/js/main.js', 'https://cdn.test/lib.js'];
+  const setup = () => {
+    const doc = fakeDoc(); const win = fakeWin();
+    win.location.origin = 'https://x.test';
+    win.performance = { getEntriesByType: () => names.map((name) => ({ name })) };
+    return { doc, win, head: answer(new Date(new Date(doc.lastModified).getTime() + 600_000).toUTCString()) };
+  };
+  let { doc, win, head } = setup();
+  const fetched = [];
+  await watchForUpdates({ win, doc, fetchFn: async (url, opts) => {
+    if (opts.method === 'HEAD') return head();
+    fetched.push([url, opts.cache, win.location.reloads]);
+    return { ok: true };
+  } })();
+  assert.deepEqual(fetched, [['https://x.test/kririm/js/main.js', 'reload', 0]]);
+  assert.equal(win.location.reloads, 1);
+
+  ({ doc, win, head } = setup());
+  await watchForUpdates({ win, doc, fetchFn: async (url, opts) => {
+    if (opts.method === 'HEAD') return head();
+    throw new Error('offline');
+  } })();
+  assert.equal(win.location.reloads, 0, 'signal lost during the download');
+});
+
 test('asks at most once a minute', async () => {
   const doc = fakeDoc(); const win = fakeWin(); let calls = 0;
   const check = watchForUpdates({ win, doc, fetchFn: async () => { calls += 1; return { ok: true, headers: { get: () => null } }; } });
